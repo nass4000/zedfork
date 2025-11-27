@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zed AI Chat</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f4f4f4; }
+        #chat-container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); height: 70vh; display: flex; flex-direction: column; }
+        #messages { flex-grow: 1; overflow-y: auto; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .message { margin-bottom: 10px; padding: 10px; border-radius: 6px; max-width: 80%; }
+        .user { background-color: #007bff; color: white; align-self: flex-end; margin-left: auto; }
+        .assistant { background-color: #e9ecef; color: black; align-self: flex-start; }
+        #input-area { display: flex; gap: 10px; }
+        #prompt { flex-grow: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 20px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:disabled { background-color: #ccc; }
+        #auth-status { margin-bottom: 10px; text-align: right; font-size: 0.9em; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div id="auth-status">
+        <span id="status-text">Not logged in</span>
+        <button id="login-btn">Login with Zed</button>
+    </div>
+
+    <div id="chat-container">
+        <div id="messages"></div>
+        <div id="input-area">
+            <input type="text" id="prompt" placeholder="Type a message..." disabled>
+            <button id="send-btn" disabled>Send</button>
+        </div>
+    </div>
+
+    <script>
+        const loginBtn = document.getElementById('login-btn');
+        const statusText = document.getElementById('status-text');
+        const promptInput = document.getElementById('prompt');
+        const sendBtn = document.getElementById('send-btn');
+        const messagesDiv = document.getElementById('messages');
+
+        let isLoggedIn = false;
+
+        loginBtn.addEventListener('click', async () => {
+            statusText.textContent = "Logging in... (Check your browser)";
+            loginBtn.disabled = true;
+            try {
+                const response = await fetch('/auth/login');
+                if (!response.ok) throw new Error('Login failed');
+                const data = await response.json();
+                isLoggedIn = true;
+                statusText.textContent = `Logged in as User ID: ${data.user_id}`;
+                loginBtn.classList.add('hidden');
+                enableChat();
+            } catch (error) {
+                statusText.textContent = "Login failed: " + error.message;
+                loginBtn.disabled = false;
+            }
+        });
+
+        function enableChat() {
+            promptInput.disabled = false;
+            sendBtn.disabled = false;
+        }
+
+        function appendMessage(role, text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', role);
+            msgDiv.textContent = text;
+            messagesDiv.appendChild(msgDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        sendBtn.addEventListener('click', async () => {
+            const text = promptInput.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            promptInput.value = '';
+
+            // Disable input while waiting
+            promptInput.disabled = true;
+            sendBtn.disabled = true;
+
+            try {
+                const response = await fetch('/llm/complete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        provider: "Anthropic", // Defaulting to Anthropic
+                        model: "claude-3-5-sonnet-latest", // Default model
+                        intent: "user_prompt",
+                        mode: "normal",
+                        provider_request: {
+                            messages: [
+                                { role: "user", content: text }
+                            ]
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(await response.text());
+                }
+
+                const data = await response.json();
+                // data is a list of strings (lines) from the LLM
+                // We join them or handle them.
+                // If it's pure text lines:
+                let fullText = "";
+                if (Array.isArray(data)) {
+                    // Try to parse each line as JSON if it looks like JSON events, or just concat
+                    // Zed returns JSON events usually.
+                    // But our backend currently returns raw lines decoded as utf-8.
+                    // Let's assume the backend returns the raw strings.
+
+                    // Actually, Zed returns CompletionEvent.
+                    // If we receive lines like `{"type":"content_block_delta",...}`
+                    // We need to parse.
+
+                    // For simplicity, let's just dump the raw response or try to extract text.
+                    // Since I don't want to write a full parser in this simple GUI...
+                    // I will just join them for now, but really we should filter for text deltas.
+
+                    // Let's try to extract text from common formats (Claude/OpenAI via Zed)
+                    fullText = data.map(line => {
+                         try {
+                             const json = JSON.parse(line);
+                             // Simple heuristic for common fields
+                             if (json.type === "content_block_delta" && json.delta && json.delta.text) return json.delta.text;
+                             if (json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content) return json.choices[0].delta.content;
+                             return "";
+                         } catch (e) {
+                             return line;
+                         }
+                    }).join("");
+                } else {
+                    fullText = JSON.stringify(data);
+                }
+
+                if (!fullText) fullText = "No response content (check console for raw data)";
+                console.log("Raw response:", data);
+
+                appendMessage('assistant', fullText);
+
+            } catch (error) {
+                appendMessage('assistant', "Error: " + error.message);
+            } finally {
+                promptInput.disabled = false;
+                sendBtn.disabled = false;
+                promptInput.focus();
+            }
+        });
+
+        promptInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendBtn.click();
+        });
+    </script>
+</body>
+</html>

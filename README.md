@@ -1,39 +1,53 @@
-# Zed
+# Zed API Kit
 
-[![Zed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/zed-industries/zed/main/assets/badge/v0.json)](https://zed.dev)
-[![CI](https://github.com/zed-industries/zed/actions/workflows/run_tests.yml/badge.svg)](https://github.com/zed-industries/zed/actions/workflows/run_tests.yml)
+This project allows you to use the Zed AI API directly from a Python environment, including a browser-based authentication flow similar to the Zed IDE.
 
-Welcome to Zed, a high-performance, multiplayer code editor from the creators of [Atom](https://github.com/atom/atom) and [Tree-sitter](https://github.com/tree-sitter/tree-sitter).
+## Features
 
----
+- **Browser Authentication**: Log in securely using your Zed account via the browser.
+- **LLM Access**: Proxy requests to Zed's hosted LLM models (e.g., Claude 3.5 Sonnet).
+- **Web GUI**: A simple chat interface to interact with the LLM.
 
-### Installation
+## Installation
 
-On macOS, Linux, and Windows you can [download Zed directly](https://zed.dev/download) or [install Zed via your local package manager](https://zed.dev/docs/linux#installing-via-a-package-manager).
+1.  Clone this repository or copy the `zed_api_kit` folder.
+2.  Install the required dependencies:
 
-Other platforms are not yet available:
+    ```bash
+    pip install fastapi uvicorn pydantic cryptography aiohttp requests
+    ```
 
-- Web ([tracking issue](https://github.com/zed-industries/zed/issues/5396))
+## Usage
 
-### Developing Zed
+### Running the GUI
 
-- [Building Zed for macOS](./docs/src/development/macos.md)
-- [Building Zed for Linux](./docs/src/development/linux.md)
-- [Building Zed for Windows](./docs/src/development/windows.md)
-- [Running Collaboration Locally](./docs/src/development/local-collaboration.md)
+To start the server and automatically open the chat interface in your browser:
 
-### Contributing
+```bash
+python3 run_gui.py
+```
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for ways you can contribute to Zed.
+### Authentication
 
-Also... we're hiring! Check out our [jobs](https://zed.dev/jobs) page for open roles.
+1.  Click "Login with Zed" in the GUI.
+2.  A new browser tab will open asking you to sign in to Zed.
+3.  Once authorized, you will be redirected, and the GUI will show "Logged in".
 
-### Licensing
+### Chatting
 
-License information for third party dependencies must be correctly provided for CI to pass.
+1.  Type your message in the input box.
+2.  Click "Send" to chat with the default model (Claude 3.5 Sonnet).
 
-We use [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) to automatically comply with open source licenses. If CI is failing, check the following:
+## API Endpoints
 
-- Is it showing a `no license specified` error for a crate you've created? If so, add `publish = false` under `[package]` in your crate's Cargo.toml.
-- Is the error `failed to satisfy license requirements` for a dependency? If so, first determine what license the project has and whether this system is sufficient to comply with this license's requirements. If you're unsure, ask a lawyer. Once you've verified that this system is acceptable add the license's SPDX identifier to the `accepted` array in `script/licenses/zed-licenses.toml`.
-- Is `cargo-about` unable to find the license for a dependency? If so, add a clarification field at the end of `script/licenses/zed-licenses.toml`, as specified in the [cargo-about book](https://embarkstudios.github.io/cargo-about/cli/generate/config.html#crate-configuration).
+You can also use the API directly:
+
+-   `GET /auth/login`: Starts the login flow and returns credentials.
+-   `POST /llm/complete`: Sends a completion request. Requires authentication.
+
+## Project Structure
+
+-   `zed_api_kit/auth.py`: Handles the cryptographic authentication flow.
+-   `zed_api_kit/llm.py`: Handles token exchange and LLM API requests.
+-   `zed_api_kit/main.py`: The FastAPI application server.
+-   `zed_api_kit/static/index.html`: The frontend code.
